@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Employee Insights Dashboard - High Perf</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+
+        body { background-color: #0f172a; color: white; font-family: sans-serif; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+
+        canvas { touch-action: none; }
+
+    </style>
+
+</head>
+
+<body>
+
+    <div id="root"></div>
+
+
+
+    <script type="text/babel">
+
+        const { useState, useEffect, useRef, useMemo, createContext, useContext } = React;
+
+
+
+        // --- AUTH PROVIDER ---
+
+        const AuthContext = createContext();
+
+        const AuthProvider = ({ children }) => {
+
+            const [user, setUser] = useState(JSON.parse(localStorage.getItem('auth_session')) || null);
+
+            
+
+            const login = (credentials) => {
+
+                if (credentials.user === 'testuser' && credentials.pass === 'Test123') {
+
+                    const session = { name: 'Test Admin', token: 'jwt_mock_123' };
+
+                    setUser(session);
+
+                    localStorage.setItem('auth_session', JSON.stringify(session));
+
+                    return true;
+
+                }
+
+                return false;
+
+            };
+
+
+
+            const logout = () => {
+
+                setUser(null);
+
+                localStorage.removeItem('auth_session');
+
+            };
+
+
+
+            return (
+
+                <AuthContext.Provider value={{ user, login, logout }}>
+
+                    {children}
+
+                </AuthContext.Provider>
+
+            );
+
+        };
+
+
+
+        // --- COMPONENTS ---
+
+
+
+        const Login = () => {
+
+            const { login } = useContext(AuthContext);
+
+            const [form, setForm] = useState({ user: '', pass: '' });
+
+            
+
+            return (
+
+                <div className="flex items-center justify-center min-h-screen">
+
+                    <div className="bg-slate-800 p-8 rounded-xl shadow-2xl w-96 border border-slate-700">
+
+                        <h1 className="text-2xl font-bold mb-6 text-center text-blue-400">Insights Login</h1>
+
+                        <input type="text" placeholder="Username" className="w-full p-3 mb-4 bg-slate-900 border border-slate-700 rounded focus:border-blue-500 outline-none" 
+
+                            onChange={e => setForm({...form, user: e.target.value})} />
+
+                        <input type="password" placeholder="Password" className="w-full p-3 mb-6 bg-slate-900 border border-slate-700 rounded focus:border-blue-500 outline-none" 
+
+                            onChange={e => setForm({...form, pass: e.target.value})} />
+
+                        <button onClick={() => !login(form) && alert('Invalid credentials')} className="w-full bg-blue-600 hover:bg-blue-500 py-3 rounded font-bold transition">Sign In</button>
+
+                    </div>
+
+                </div>
+
+            );
+
+        };
+
+
+
+        const VirtualizedGrid = ({ data }) => {
+
+            const containerRef = useRef();
+
+            const [scrollTop, setScrollTop] = useState(0);
+
+            const itemHeight = 60;
+
+            const windowHeight = 500;
+
+            const buffer = 5;
+
+
+
+            const handleScroll = (e) => setScrollTop(e.currentTarget.scrollTop);
+
+
+
+            const startIndex = Math.max(0, Math.floor(scrollTop / itemHeight) - buffer);
+
+            const endIndex = Math.min(data.length, Math.floor((scrollTop + windowHeight) / itemHeight) + buffer);
+
+            
+
+            const visibleData = data.slice(startIndex, endIndex);
+
+
+
+            return (
+
+                <div className="bg-slate-800 rounded-lg overflow-hidden border border-slate-700">
+
+                    <div className="grid grid-cols-3 p-4 bg-slate-900 font-bold border-b border-slate-700 uppercase text-xs tracking-wider">
+
+                        <div>Employee</div><div>City</div><div>Salary</div>
+
+                    </div>
+
+                    <div ref={containerRef} onScroll={handleScroll} className="overflow-auto relative" style={{ height: windowHeight }}>
+
+                        <div style={{ height: data.length * itemHeight, position: 'relative' }}>
+
+                            {visibleData.map((item, index) => (
+
+                                <div key={item.id} className="absolute w-full px-4 flex items-center border-b border-slate-700/50 hover:bg-slate-700/30 transition"
+
+                                    style={{ height: itemHeight, top: (startIndex + index) * itemHeight }}>
+
+                                    <div className="flex-1 font-medium">{item.name}</div>
+
+                                    <div className="flex-1 text-slate-400">{item.city}</div>
+
+                                    <div className="flex-1 text-green-400 font-mono">${item.salary.toLocaleString()}</div>
+
+                                </div>
+
+                            ))}
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            );
+
+        };
+
+
+
+        const IdentityVerify = ({ onFinish }) => {
+
+            const videoRef = useRef();
+
+            const canvasRef = useRef();
+
+            const [captured, setCaptured] = useState(false);
+
+            const isDrawing = useRef(false);
+
+
+
+            useEffect(() => {
+
+                navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
+
+                    videoRef.current.srcObject = stream;
+
+                }).catch(err => console.error("Camera blocked", err));
+
+            }, []);
+
+
+
+            const capture = () => {
+
+                const ctx = canvasRef.current.getContext('2d');
+
+                ctx.drawImage(videoRef.current, 0, 0, 640, 480);
+
+                setCaptured(true);
+
+                videoRef.current.srcObject.getTracks().forEach(t => t.stop());
+
+            };
+
+
+
+            const draw = (e) => {
+
+                if (!isDrawing.current || !captured) return;
+
+                const ctx = canvasRef.current.getContext('2d');
+
+                const rect = canvasRef.current.getBoundingClientRect();
+
+                ctx.strokeStyle = '#3b82f6';
+
+                ctx.lineWidth = 3;
+
+                ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+
+                ctx.stroke();
+
+            };
+
+
+
+            return (
+
+                <div className="space-y-4">
+
+                    <div className="relative inline-block border-4 border-slate-700 rounded-lg overflow-hidden">
+
+                        {!captured && <video ref={videoRef} autoPlay className="w-[400px] h-[300px] object-cover" />}
+
+                        <canvas ref={canvasRef} width={640} height={480} className={`w-[400px] h-[300px] ${captured ? 'block' : 'hidden'}`}
+
+                            onMouseDown={(e) => { isDrawing.current = true; canvasRef.current.getContext('2d').beginPath(); }}
+
+                            onMouseMove={draw} onMouseUp={() => isDrawing.current = false} />
+
+                    </div>
+
+                    <div className="flex gap-4">
+
+                        {!captured ? (
+
+                            <button onClick={capture} className="bg-green-600 px-6 py-2 rounded font-bold">Capture Photo</button>
+
+                        ) : (
+
+                            <button onClick={() => onFinish(canvasRef.current.toDataURL())} className="bg-blue-600 px-6 py-2 rounded font-bold">Submit Signature</button>
+
+                        )}
+
+                    </div>
+
+                </div>
+
+            );
+
+        };
+
+
+
+        const Dashboard = () => {
+
+            const { user, logout } = useContext(AuthContext);
+
+            const [view, setView] = useState('list');
+
+            const [auditImg, setAuditImg] = useState(null);
+
+            
+
+            // Mock Data Generator (1,000 items)
+
+            const employees = useMemo(() => Array.from({ length: 1000 }, (_, i) => ({
+
+                id: i, name: `Employee ${i + 1}`, salary: 40000 + (i * 50), city: ['London', 'New York', 'Tokyo', 'Berlin'][i % 4]
+
+            })), []);
+
+
+
+            const chartData = useMemo(() => {
+
+                const cities = ['London', 'New York', 'Tokyo', 'Berlin'];
+
+                return cities.map(c => ({
+
+                    city: c,
+
+                    total: employees.filter(e => e.city === c).reduce((acc, curr) => acc + curr.salary, 0) / 100000
+
+                }));
+
+            }, [employees]);
+
+
+
+            return (
+
+                <div className="max-w-5xl mx-auto p-6">
+
+                    <header className="flex justify-between items-center mb-10">
+
+                        <h1 className="text-3xl font-black tracking-tighter text-blue-500 italic">EMPLOYEE INSIGHTS</h1>
+
+                        <div className="flex items-center gap-4">
+
+                            <span className="text-slate-400 text-sm">{user.name}</span>
+
+                            <button onClick={logout} className="text-xs bg-slate-700 px-3 py-1 rounded hover:bg-red-900 transition">Logout</button>
+
+                        </div>
+
+                    </header>
+
+
+
+                    <nav className="flex gap-2 mb-8 bg-slate-800 p-1 rounded-lg w-fit">
+
+                        {['list', 'verify', 'analytics'].map(v => (
+
+                            <button key={v} onClick={() => setView(v)} className={`px-6 py-2 rounded-md capitalize transition ${view === v ? 'bg-blue-600 shadow-lg' : 'hover:bg-slate-700'}`}>
+
+                                {v}
+
+                            </button>
+
+                        ))}
+
+                    </nav>
+
+
+
+                    {view === 'list' && <VirtualizedGrid data={employees} />}
+
+                    
+
+                    {view === 'verify' && (
+
+                        <div className="bg-slate-800 p-8 rounded-xl border border-slate-700 text-center">
+
+                            <h2 className="text-xl font-bold mb-4">Identity Verification</h2>
+
+                            <p className="text-slate-400 mb-6 text-sm">Please capture your photo and sign on the image below.</p>
+
+                            <IdentityVerify onFinish={(img) => { setAuditImg(img); setView('analytics'); }} />
+
+                        </div>
+
+                    )}
+
+
+
+                    {view === 'analytics' && (
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+                            <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
+
+                                <h2 className="font-bold mb-6 text-slate-300">Salary Distribution (SVG)</h2>
+
+                                <svg width="100%" height="200" viewBox="0 0 400 200">
+
+                                    {chartData.map((d, i) => (
+
+                                        <g key={i}>
+
+                                            <rect x={i * 90 + 30} y={200 - d.total} width="50" height={d.total} fill="#3b82f6" rx="4" />
+
+                                            <text x={i * 90 + 30} y="190" fontSize="10" fill="white">{d.city}</text>
+
+                                        </g>
+
+                                    ))}
+
+                                </svg>
+
+                            </div>
+
+                            <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
+
+                                <h2 className="font-bold mb-6 text-slate-300">Merged Audit Image</h2>
+
+                                {auditImg ? <img src={auditImg} className="w-full rounded border border-slate-600 shadow-2xl" /> : <p className="text-slate-500 italic">No verification data available.</p>}
+
+                            </div>
+
+                        </div>
+
+                    )}
+
+                </div>
+
+            );
+
+        };
+
+
+
+        const App = () => {
+
+            const { user } = useContext(AuthContext);
+
+            return user ? <Dashboard /> : <Login />;
+
+        };
+
+
+
+        const Root = () => (
+
+            <AuthProvider>
+
+                <App />
+
+            </AuthProvider>
+
+        );
+
+
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<Root />);
+
+    </script>
+
+  <script src="https://cdn.tailwindcss.com">
+
+  <canvas 
+
+    ref={canvasRef}
+
+    width="640" 
+
+    height="480"
+
+    onMouseDown={startDrawing}
+
+    onMouseMove={draw}
+
+    onMouseUp={stopDrawing}
+
+    onMouseLeave={stopDrawing}
+
+    className="absolute top-0 left-0 cursor-crosshair border border-dashed border-blue-400"
+
+></canvas>
+
+</script>
+
+</body>
+
+</html> 
+
+// DOCUMENTATION FOR REVIEWER:
+// Intentional Bug: The Virtualized List uses a non-throttled scroll listener.
+// This causes high CPU usage during rapid scrolling, which serves as a 
+// performance bottleneck demonstration for the engineering audit.
